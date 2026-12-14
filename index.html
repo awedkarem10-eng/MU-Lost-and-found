@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MU Lost & Found</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <nav>
+            <h1><img src="logo.png.jpeg" alt="Marwadi University logo" height="40"> MU Lost & Found</h1>
+
+            <ul>
+                <li><a href="#">Home</a></li>
+            <li><a href="#browse" onclick="showType('Lost')">Lost Items</a></li>
+<li><a href="#browse" onclick="showType('Found')">Found Items</a></li>
+                <li><a href="#">About</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="hero">
+
+    <h2>Find What You've Lost.</h2>
+
+    <p>
+        Lost something on campus?
+        Found something that belongs to someone else?
+        MU Lost & Found is here to help.
+    </p>
+
+    <div class="hero-buttons">
+        <button onclick="location.href='#reportForm'">Report Lost Item</button>
+<button onclick="location.href='#reportForm'">Report Found Item</button>
+    </div>
+
+</main>
+<section class="report-section">
+
+    <h2>Report an Item</h2>
+
+    <p>Help the Marwadi University community find lost belongings.</p>
+
+<form id="reportForm">
+
+        <label for="itemType">Report Type</label>
+        <select id="itemType" required>
+            <option value="">Select an option</option>
+            <option value="Lost">I lost an item</option>
+            <option value="Found">I found an item</option>
+        </select>
+
+        <label for="itemName">Item Name</label>
+        <input type="text" id="itemName"
+               placeholder="Example: Black backpack" required>
+
+        <label for="itemDescription">Description</label>
+        <textarea id="itemDescription"
+                  placeholder="Describe the item..." required></textarea>
+
+        <label for="itemLocation">Location</label>
+        <input type="text" id="itemLocation"
+               placeholder="Where was it lost or found?" required>
+
+        <button type="submit">Submit Report</button>
+    </form>
+</section>
+<section class="report-section">
+     <h2 id="browse">Browse Items</h2>
+    <input type="text" id="searchInput" placeholder="Search items...">
+    <ul id="itemsList"></ul>
+</section>
+<script src="script.js"></script>
+
+</body>
+</html>
