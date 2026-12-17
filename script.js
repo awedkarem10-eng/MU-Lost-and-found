@@ -15,13 +15,7 @@ reportForm.addEventListener("submit", function (event) {
     alert("Report submitted for: " + itemName);
     reportForm.reset();
 });
-const storedItems = JSON.parse(localStorage.getItem("items")) || [];
 
-storedItems.forEach(function (text) {
-    const li = document.createElement("li");
-    li.textContent = text;
-    document.getElementById("itemsList").appendChild(li);
-});
 const searchInput = document.getElementById("searchInput");
 
 searchInput.addEventListener("input", function () {
