@@ -11,6 +11,7 @@ reportForm.addEventListener("submit", function (event) {
     const savedItems = JSON.parse(localStorage.getItem("items")) || [];
     savedItems.push(newItem.textContent);
     localStorage.setItem("items", JSON.stringify(savedItems));
+    window.saveReport(newItem.textContent).catch(console.error);
     alert("Report submitted for: " + itemName);
     reportForm.reset();
 });
