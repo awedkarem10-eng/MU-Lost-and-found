@@ -1,26 +1,43 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+(async function () {
+    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    const { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } =
+        await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
 
-const firebaseConfig = {
-  apiKey: "AIzaSyDx10ZZrZxEgxjG64o1--0LnRu_YyHPReM",
-  authDomain: "mu-lost-and-found-6b67d.firebaseapp.com",
-  projectId: "mu-lost-and-found-6b67d",
-  storageBucket: "mu-lost-and-found-6b67d.firebasestorage.app",
-  messagingSenderId: "1007200926226",
-  appId: "1:1007200926226:web:af15c333d551d6f247f6cb"
-};
+    const firebaseConfig = {
+        apiKey: "AIzaSyDx10ZZrZxEgxJG64o1--0LnRu_YyHPReM",
+        authDomain: "mu-lost-and-found-6b67d.firebaseapp.com",
+        projectId: "mu-lost-and-found-6b67d",
+        storageBucket: "mu-lost-and-found-6b67d.firebasestorage.app",
+        messagingSenderId: "1007200926226",
+        appId: "1:1007200926226:web:af15c333d551d6f247f6cb"
+    };
 
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const reportsRef = collection(db, "reports");
 
-window.saveReport = function (text) {
-  return addDoc(collection(db, "reports"), { text: text });
-};
+    // Save a new report (text, photo, and details)
+    window.saveReport = function (report) {
+        return addDoc(reportsRef, Object.assign({}, report, { createdAt: Date.now() }));
+    };
 
-getDocs(collection(db, "reports")).then(function (snapshot) {
-  snapshot.forEach(function (doc) {
-    const li = document.createElement("li");
-    li.textContent = doc.data().text;
-    document.getElementById("itemsList").appendChild(li);
-  });
-}).catch(console.error);
+    // Read all reports, newest first (sorted in JS so old reports without createdAt still show)
+    window.loadReports = async function () {
+        const snap = await getDocs(reportsRef);
+        const list = snap.docs.map(function (d) {
+            return Object.assign({ id: d.id }, d.data());
+        });
+        list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+        return list;
+    };
+
+    // Delete one report by its Firestore id
+    window.deleteReport = function (id) {
+        return deleteDoc(doc(db, "reports", id));
+    };
+
+    window.firebaseReady = true;
+    window.dispatchEvent(new Event("firebase-ready"));
+})().catch(function (err) {
+    console.error("Firebase failed to load:", err);
+});

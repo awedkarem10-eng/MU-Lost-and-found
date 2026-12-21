@@ -1,63 +1,77 @@
-const OLD_KEY = "items";
-const KEY = "reports_v2";
+const listEl = document.getElementById("itemsList");
+const searchEl = document.getElementById("searchInput");
+const formEl = document.getElementById("reportForm");
+const photoInput = document.getElementById("itemPhoto");
+const photoStatus = document.getElementById("photoStatus");
+
+let reports = [];
 let currentFilter = "all";
 let pendingPhoto = null;
 
-// Load reports; convert old saved text reports if needed
-function getItems() {
-    let list = JSON.parse(localStorage.getItem(KEY));
-    if (!list) {
-        const old = JSON.parse(localStorage.getItem(OLD_KEY)) || [];
-        list = old.map(text => ({ text: text, photo: null }));
-        localStorage.setItem(KEY, JSON.stringify(list));
-    }
-    return list;
+function typeOf(r) {
+    if (r.type) return r.type.toLowerCase();
+    return (r.text || "").split(":")[0].trim().toLowerCase();
 }
 
-function saveItems(list) {
-    try {
-        localStorage.setItem(KEY, JSON.stringify(list));
-    } catch (err) {
-        alert("Storage is full. Try a smaller photo or delete some reports.");
-    }
+function textOf(r) {
+    return r.text || (r.type + ": " + r.name + " - " + r.location + " - " + r.desc);
 }
 
 function render() {
-    const listEl = document.getElementById("itemsList");
-    const query = document.getElementById("searchInput").value.toLowerCase();
+    const query = searchEl.value.toLowerCase();
     listEl.innerHTML = "";
 
-    getItems().forEach(function (item, index) {
-        const type = item.text.split(":")[0].trim().toLowerCase();
-        if (currentFilter !== "all" && type !== currentFilter) return;
-        if (query && !item.text.toLowerCase().includes(query)) return;
+    reports.forEach(function (r) {
+        const text = textOf(r);
+        if (currentFilter !== "all" && typeOf(r) !== currentFilter) return;
+        if (query && !text.toLowerCase().includes(query)) return;
 
         const li = document.createElement("li");
-        li.textContent = item.text;
-        if (item.photo) {
+        const span = document.createElement("span");
+        span.textContent = text;
+        li.appendChild(span);
+
+        if (r.photo) {
             const img = document.createElement("img");
-            img.src = item.photo;
+            img.src = r.photo;
             li.appendChild(img);
         }
+
         li.title = "Click to delete";
-        li.addEventListener("click", function () {
-            if (confirm("Delete this report?")) {
-                const list = getItems();
-                list.splice(index, 1);
-                saveItems(list);
+        li.addEventListener("click", async function () {
+            if (!confirm("Delete this report?")) return;
+            try {
+                await window.deleteReport(r.id);
+                reports = reports.filter(x => x.id !== r.id);
                 render();
+            } catch (err) {
+                alert("Could not delete: " + err.message);
             }
         });
+
         listEl.appendChild(li);
     });
 }
 
-// Read the chosen photo and shrink it so storage does not fill up
-document.getElementById("itemPhoto").addEventListener("change", function () {
+async function loadAndRender() {
+    try {
+        reports = await window.loadReports();
+        render();
+    } catch (err) {
+        console.error(err);
+        listEl.innerHTML = "";
+        const p = document.createElement("p");
+        p.textContent = "Could not load reports. Check Firestore rules (see console).";
+        listEl.appendChild(p);
+    }
+}
+
+// Photo: shrink it so the document stays small
+photoInput.addEventListener("change", function () {
     const file = this.files[0];
     if (!file) {
         pendingPhoto = null;
-        document.getElementById("photoStatus").textContent = "";
+        photoStatus.textContent = "";
         return;
     }
     const reader = new FileReader();
@@ -70,7 +84,7 @@ document.getElementById("itemPhoto").addEventListener("change", function () {
             canvas.height = img.height * scale;
             canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
             pendingPhoto = canvas.toDataURL("image/jpeg", 0.7);
-            document.getElementById("photoStatus").textContent = "✓ Photo attached: " + file.name;
+            photoStatus.textContent = "✓ Photo attached: " + file.name;
         };
         img.src = reader.result;
     };
@@ -78,32 +92,34 @@ document.getElementById("itemPhoto").addEventListener("change", function () {
 });
 
 // Submit a report
-document.getElementById("reportForm").addEventListener("submit", function (event) {
+formEl.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const type = document.getElementById("itemType").value;
     const name = document.getElementById("itemName").value;
     const location = document.getElementById("itemLocation").value;
     const desc = document.getElementById("itemDescription").value;
-    const text = type + ": " + name + " - " + location + " - " + desc;
 
-    const list = getItems();
-    list.push({ text: text, photo: pendingPhoto });
-    saveItems(list);
+    const report = {
+        type: type,
+        name: name,
+        location: location,
+        desc: desc,
+        text: type + ": " + name + " - " + location + " - " + desc,
+        photo: pendingPhoto || null
+    };
 
-    if (typeof window.saveReport === "function") {
-        try {
-            Promise.resolve(window.saveReport(text)).catch(console.error);
-        } catch (err) {
-            console.error(err);
-        }
+    try {
+        await window.saveReport(report);
+        formEl.reset();
+        pendingPhoto = null;
+        photoStatus.textContent = "";
+        await loadAndRender();
+        alert("Report submitted for: " + name);
+    } catch (err) {
+        console.error(err);
+        alert("Could not save the report: " + err.message);
     }
-
-    this.reset();
-    pendingPhoto = null;
-    document.getElementById("photoStatus").textContent = "";
-    render();
-    alert("Report submitted for: " + name);
 });
 
 // Filter buttons
@@ -117,7 +133,7 @@ document.querySelectorAll(".filter-btn").forEach(function (btn) {
 });
 
 // Search
-document.getElementById("searchInput").addEventListener("input", render);
+searchEl.addEventListener("input", render);
 
 // Dark / light mode
 const root = document.documentElement;
@@ -132,4 +148,9 @@ themeToggle.addEventListener("click", function () {
     applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
 });
 
-render();
+// Load reports once Firebase is ready
+if (window.firebaseReady) {
+    loadAndRender();
+} else {
+    window.addEventListener("firebase-ready", loadAndRender);
+}
