@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark"></html>
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,67 +10,110 @@
 
     <header>
         <nav>
-            <h1><img src="logo.png.jpeg" alt="Marwadi University logo" height="40"> MU Lost & Found</h1>
-
+            <h1><a href="#home">MU Lost & Found</a></h1>
             <ul>
-                <li><a href="#">Home</a></li>
-            <li><a href="#browse" onclick="showType('Lost')">Lost Items</a></li>
-<li><a href="#browse" onclick="showType('Found')">Found Items</a></li>
-                <li><a href="#">About</a></li>
+                <li><a href="#home">Home</a></li>
+                <li><a href="#browse">Browse</a></li>
+                <li><a href="#report">Report</a></li>
             </ul>
+            <button id="themeToggle" class="theme-btn" aria-label="Toggle dark mode">🌙</button>
         </nav>
     </header>
 
-    <main class="hero">
+    <main>
+        <section id="home" class="hero reveal">
+            <div class="hero-card tilt">
+                <h2>Lost something on campus?</h2>
+                <p>Help Marwadi University students find their lost items.</p>
+                <div class="hero-buttons">
+                    <a href="#browse" class="btn">Browse Items</a>
+                    <a href="#report" class="btn btn-accent">Report an Item</a>
+                </div>
+            </div>
+        </section>
 
-    <h2>Find What You've Lost.</h2>
+        <section id="browse" class="section reveal">
+            <h2>Browse Items</h2>
+            <div class="filters">
+                <button class="filter-btn active" data-filter="all">All</button>
+                <button class="filter-btn" data-filter="lost">Lost</button>
+                <button class="filter-btn" data-filter="found">Found</button>
+                <button class="filter-btn" data-filter="other">Other</button>
+            </div>
+            <div id="itemsList" class="items-grid"></div>
+        </section>
 
-    <p>
-        Lost something on campus?
-        Found something that belongs to someone else?
-        MU Lost & Found is here to help.
-    </p>
+        <section id="report" class="section reveal">
+            <div class="form-card tilt">
+                <h2>Report an Item</h2>
+                <form id="reportForm">
+                    <label for="reportType">Report type</label>
+                    <select id="reportType" required>
+                        <option value="">Choose...</option>
+                        <option value="lost">Lost</option>
+                        <option value="found">Found</option>
+                        <option value="other">Other</option>
+                    </select>
 
-    <div class="hero-buttons">
-        <button onclick="location.href='#reportForm'">Report Lost Item</button>
-<button onclick="location.href='#reportForm'">Report Found Item</button>
-    </div>
+                    <label for="itemName">Item name</label>
+                    <input id="itemName" type="text" placeholder="e.g. Black backpack" required>
 
-</main>
-<section class="report-section">
+                    <label for="itemDesc">Description</label>
+                    <textarea id="itemDesc" placeholder="Describe the item..." required></textarea>
 
-    <h2>Report an Item</h2>
+                    <label for="itemPhoto">Photo (optional)</label>
+                    <input id="itemPhoto" type="file" accept="image/*">
 
-    <p>Help the Marwadi University community find lost belongings.</p>
+                    <button type="submit" class="btn btn-accent full">Submit report</button>
+                </form>
+                <p id="formMessage" class="form-message"></p>
+            </div>
+        </section>
+    </main>
 
-<form id="reportForm">
+    <footer>
+        <p>Marwadi University © MU Lost & Found</p>
+    </footer>
 
-        <label for="itemType">Report Type</label>
-        <select id="itemType" required>
-            <option value="">Select an option</option>
-            <option value="Lost">I lost an item</option>
-            <option value="Found">I found an item</option>
-        </select>
+    <!-- Keep your existing Firebase file and script file -->
+    <script src="firebase.js"></script>
+    <script src="script.js"></script>
 
-        <label for="itemName">Item Name</label>
-        <input type="text" id="itemName"
-               placeholder="Example: Black backpack" required>
+    <script>
+        // Dark / light mode
+        const root = document.documentElement;
+        const toggle = document.getElementById('themeToggle');
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        root.setAttribute('data-theme', savedTheme);
+        toggle.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
 
-        <label for="itemDescription">Description</label>
-        <textarea id="itemDescription"
-                  placeholder="Describe the item..." required></textarea>>
-       
-               placeholder="Where was it lost or found?" required>
+        toggle.addEventListener('click', () => {
+            const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            root.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+            toggle.textContent = next === 'dark' ? '☀️' : '🌙';
+        });
 
-        <button type="submit">Submit Report</button>
-    </form>
-</section>
-<section class="report-section">
-     <h2 id="browse">Browse Items</h2>
-    <input type="text" id="searchInput" placeholder="Search items...">
-    <ul id="itemsList"></ul>
-</section>
-<script src="script.js"></script>
-<script type="module" src="firebase.js"></script>
+        // Scroll reveal (3D entrance)
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) entry.target.classList.add('visible');
+            });
+        }, { threshold: 0.15 });
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+        // 3D tilt on mouse move
+        document.querySelectorAll('.tilt').forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const r = card.getBoundingClientRect();
+                const x = (e.clientX - r.left) / r.width - 0.5;
+                const y = (e.clientY - r.top) / r.height - 0.5;
+                card.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 12}deg)`;
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = '';
+            });
+        });
+    </script>
 </body>
 </html>
