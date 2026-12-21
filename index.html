@@ -4,35 +4,234 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MU Lost & Found</title>
-    <link rel="stylesheet" href="style.css">
+    <style>
+        :root {
+            --main: #0b3d91;
+            --accent: #f28c28;
+            --text: #111111;
+            --muted: #444444;
+            --panel: rgba(255, 255, 255, 0.93);
+            --overlay: rgba(11, 61, 145, 0.35);
+        }
+        [data-theme="dark"] {
+            --text: #f5f5f5;
+            --muted: #bbbbbb;
+            --panel: rgba(30, 30, 30, 0.93);
+            --overlay: rgba(0, 0, 0, 0.7);
+        }
+
+        * { box-sizing: border-box; }
+
+        /* Building photo covers the whole screen */
+        html {
+            min-height: 100%;
+            background: url("building.jpg") center / cover no-repeat fixed;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Arial, Helvetica, sans-serif;
+            color: var(--text);
+            background: transparent;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: var(--overlay);
+            z-index: -1;
+            transition: background 0.4s;
+        }
+
+        /* Header */
+        header {
+            background: var(--main);
+            color: #fff;
+            padding: 12px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand img {
+            height: 80px;
+            width: auto;
+            background: #fff;
+            border-radius: 8px;
+            padding: 4px;
+        }
+        .brand span { font-size: 22px; font-weight: bold; }
+        nav a { color: #fff; font-weight: bold; text-decoration: none; margin: 0 8px; }
+        nav a:hover { color: var(--accent); }
+        .theme-btn {
+            background: var(--accent); border: none; border-radius: 50%;
+            width: 42px; height: 42px; font-size: 20px; cursor: pointer;
+            transition: transform 0.3s;
+        }
+        .theme-btn:hover { transform: rotateY(180deg); }
+
+        /* Hero with moving search light and floating icons */
+        .hero {
+            position: relative;
+            overflow: hidden;
+            min-height: 90vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .hero::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -60%;
+            width: 40%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: scan 3.5s linear infinite;
+            pointer-events: none;
+        }
+        @keyframes scan { to { left: 120%; } }
+        .float-icon {
+            position: absolute;
+            font-size: 28px;
+            opacity: 0.85;
+            z-index: 1;
+            animation: bob 4s ease-in-out infinite;
+        }
+        @keyframes bob {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-18px) rotate(8deg); }
+        }
+
+        /* Cards and sections */
+        .card {
+            position: relative;
+            z-index: 2;
+            background: var(--panel);
+            color: var(--text);
+            padding: 28px;
+            border-radius: 18px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        .section {
+            background: var(--panel);
+            color: var(--text);
+            max-width: 900px;
+            margin: 25px auto;
+            padding: 30px 20px;
+            border-radius: 18px;
+            text-align: center;
+        }
+        h2 { color: var(--main); }
+        .dark-h2 { color: #8fb8ff; }
+        [data-theme="dark"] h2 { color: #8fb8ff; }
+
+        .btn {
+            display: inline-block; background: var(--main); color: #fff;
+            padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer;
+            font-weight: bold; text-decoration: none; margin: 6px;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.25);
+            transition: transform 0.15s;
+        }
+        .btn:hover { transform: translateY(-3px); }
+        .btn-accent { background: var(--accent); color: #111; }
+        .full { width: 100%; margin-top: 12px; }
+
+        .filters { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+        .filter-btn {
+            background: transparent; color: var(--text);
+            border: 2px solid var(--main); padding: 8px 18px;
+            border-radius: 20px; cursor: pointer;
+        }
+        .filter-btn.active { background: var(--main); color: #fff; }
+
+        #searchInput {
+            width: 100%; max-width: 500px; padding: 12px; font-size: 16px;
+            border: 2px solid var(--main); border-radius: 10px;
+            background: var(--panel); color: var(--text); margin-bottom: 20px;
+        }
+        #itemsList { list-style: none; padding: 0; text-align: left; }
+        #itemsList li {
+            background: rgba(255,255,255,0.85); color: #111;
+            padding: 14px; border-radius: 12px;
+            margin: 10px 0; cursor: pointer;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.15);
+        }
+        [data-theme="dark"] #itemsList li { background: #2a2a2a; color: #f5f5f5; }
+        #itemsList img { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; margin-top: 10px; }
+
+        /* Form */
+        .form-card { max-width: 520px; margin: 0 auto; text-align: left; }
+        .form-card h2 { text-align: center; }
+        label { display: block; margin: 14px 0 6px; font-weight: bold; color: var(--muted); }
+        input, select, textarea {
+            width: 100%; padding: 12px; font-size: 16px;
+            border: 2px solid #cfd8e3; border-radius: 10px;
+            background: #fff; color: #111;
+        }
+        [data-theme="dark"] input,
+        [data-theme="dark"] select,
+        [data-theme="dark"] textarea { background: #2a2a2a; color: #f5f5f5; border-color: #555; }
+        textarea { min-height: 110px; resize: vertical; }
+
+        .desc-row { display: flex; gap: 10px; align-items: stretch; }
+        .desc-row textarea { flex: 1; }
+        .plus-btn {
+            display: flex; align-items: center; justify-content: center;
+            width: 52px; min-width: 52px; margin: 0;
+            background: var(--accent); color: #111; font-size: 30px; font-weight: bold;
+            border-radius: 10px; cursor: pointer;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.25);
+            transition: transform 0.15s;
+        }
+        .plus-btn:hover { transform: translateY(-3px); }
+        .photo-status { font-size: 14px; color: var(--main); margin: 6px 0 0; min-height: 18px; }
+        [data-theme="dark"] .photo-status { color: #8fb8ff; }
+
+        footer {
+            background: var(--main); color: #fff; text-align: center;
+            padding: 20px; margin-top: 40px;
+        }
+    </style>
 </head>
 <body>
 
     <header>
-        <nav>
-            <h1><a href="#home">MU Lost & Found</a></h1>
-            <ul>
-                <li><a href="#home">Home</a></li>
-                <li><a href="#browse">Browse</a></li>
-                <li><a href="#report">Report</a></li>
-            </ul>
+        <div class="top">
+            <div class="brand">
+                <img src="logo.png.jpeg" alt="Marwadi University logo">
+                <span>MU Lost & Found</span>
+            </div>
+            <nav>
+                <a href="#home">Home</a>
+                <a href="#browse">Browse</a>
+                <a href="#report">Report</a>
+            </nav>
             <button id="themeToggle" class="theme-btn" aria-label="Toggle dark mode">🌙</button>
-        </nav>
+        </div>
     </header>
 
     <main>
-        <section id="home" class="hero reveal">
-            <div class="hero-card tilt">
+        <section id="home" class="hero">
+            <span class="float-icon" style="top:15%; left:8%;">🔍</span>
+            <span class="float-icon" style="top:70%; left:12%; animation-delay:1s;">🎒</span>
+            <span class="float-icon" style="top:20%; right:10%; animation-delay:2s;">🔑</span>
+            <span class="float-icon" style="top:65%; right:8%; animation-delay:0.5s;">📱</span>
+            <div class="card">
                 <h2>Lost something on campus?</h2>
                 <p>Help Marwadi University students find their lost items.</p>
-                <div class="hero-buttons">
-                    <a href="#browse" class="btn">Browse Items</a>
-                    <a href="#report" class="btn btn-accent">Report an Item</a>
-                </div>
+                <a href="#browse" class="btn">Browse Items</a>
+                <a href="#report" class="btn btn-accent">Report an Item</a>
             </div>
         </section>
 
-        <section id="browse" class="section reveal">
+        <section id="browse" class="section">
             <h2>Browse Items</h2>
             <div class="filters">
                 <button class="filter-btn active" data-filter="all">All</button>
@@ -40,33 +239,38 @@
                 <button class="filter-btn" data-filter="found">Found</button>
                 <button class="filter-btn" data-filter="other">Other</button>
             </div>
-            <div id="itemsList" class="items-grid"></div>
+            <input id="searchInput" type="text" placeholder="Search reports...">
+            <ul id="itemsList"></ul>
         </section>
 
-        <section id="report" class="section reveal">
-            <div class="form-card tilt">
+        <section id="report" class="section">
+            <div class="form-card">
                 <h2>Report an Item</h2>
                 <form id="reportForm">
-                    <label for="reportType">Report type</label>
-                    <select id="reportType" required>
+                    <label for="itemType">Report type</label>
+                    <select id="itemType" required>
                         <option value="">Choose...</option>
-                        <option value="lost">Lost</option>
-                        <option value="found">Found</option>
-                        <option value="other">Other</option>
+                        <option value="Lost">Lost</option>
+                        <option value="Found">Found</option>
+                        <option value="Other">Other</option>
                     </select>
 
                     <label for="itemName">Item name</label>
                     <input id="itemName" type="text" placeholder="e.g. Black backpack" required>
 
-                    <label for="itemDesc">Description</label>
-                    <textarea id="itemDesc" placeholder="Describe the item..." required></textarea>
+                    <label for="itemLocation">Location</label>
+                    <input id="itemLocation" type="text" placeholder="e.g. Library, Block A" required>
 
-                    <label for="itemPhoto">Photo (optional)</label>
-                    <input id="itemPhoto" type="file" accept="image/*">
+                    <label for="itemDescription">Description</label>
+                    <div class="desc-row">
+                        <textarea id="itemDescription" placeholder="Describe the item..." required></textarea>
+                        <label for="itemPhoto" class="plus-btn" title="Attach photo">+</label>
+                    </div>
+                    <input id="itemPhoto" type="file" accept="image/*" hidden>
+                    <p id="photoStatus" class="photo-status"></p>
 
                     <button type="submit" class="btn btn-accent full">Submit report</button>
                 </form>
-                <p id="formMessage" class="form-message"></p>
             </div>
         </section>
     </main>
@@ -75,45 +279,7 @@
         <p>Marwadi University © MU Lost & Found</p>
     </footer>
 
-    <!-- Keep your existing Firebase file and script file -->
     <script src="firebase.js"></script>
     <script src="script.js"></script>
-
-    <script>
-        // Dark / light mode
-        const root = document.documentElement;
-        const toggle = document.getElementById('themeToggle');
-        const savedTheme = localStorage.getItem('theme') || 'light';
-        root.setAttribute('data-theme', savedTheme);
-        toggle.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
-
-        toggle.addEventListener('click', () => {
-            const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-            root.setAttribute('data-theme', next);
-            localStorage.setItem('theme', next);
-            toggle.textContent = next === 'dark' ? '☀️' : '🌙';
-        });
-
-        // Scroll reveal (3D entrance)
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) entry.target.classList.add('visible');
-            });
-        }, { threshold: 0.15 });
-        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-
-        // 3D tilt on mouse move
-        document.querySelectorAll('.tilt').forEach(card => {
-            card.addEventListener('mousemove', (e) => {
-                const r = card.getBoundingClientRect();
-                const x = (e.clientX - r.left) / r.width - 0.5;
-                const y = (e.clientY - r.top) / r.height - 0.5;
-                card.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 12}deg)`;
-            });
-            card.addEventListener('mouseleave', () => {
-                card.style.transform = '';
-            });
-        });
-    </script>
 </body>
 </html>
