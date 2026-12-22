@@ -69,6 +69,7 @@ dialog.id = "details";
 document.body.appendChild(dialog);
 
 async function openDetails(r) {
+    if (!user) return alert("Please log in to see the details.");
     dialog.innerHTML = "";
     dialog.append(
         make("h2", r.name || textOf(r)),
@@ -148,7 +149,7 @@ function render() {
         if (query && !text.toLowerCase().includes(query)) return;
 
         const li = make("li");
-        li.appendChild(make("span", text));
+        li.appendChild(make("span", r.name ? r.type + ": " + r.name : text));
         if (r.photo) {
             const img = make("img");
             img.src = r.photo;
