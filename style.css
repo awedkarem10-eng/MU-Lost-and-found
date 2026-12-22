@@ -370,3 +370,9 @@ footer {
         transform: none;
     }
 }
+/* Add to the END of style.css */
+#account input { margin: 4px; padding: 8px; }
+#details { width: min(90vw, 420px); border-radius: 12px; border: 1px solid #888; }
+#details img { max-width: 100%; }
+#details textarea { display: block; width: 100%; min-height: 80px; box-sizing: border-box; }
+[data-theme="dark"] #details { background: #222; color: #eee; }

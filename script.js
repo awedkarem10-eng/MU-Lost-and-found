@@ -1,54 +1,161 @@
-const listEl = document.getElementById("itemsList");
-const searchEl = document.getElementById("searchInput");
-const formEl = document.getElementById("reportForm");
-const photoInput = document.getElementById("itemPhoto");
-const photoStatus = document.getElementById("photoStatus");
+const $ = id => document.getElementById(id);
+const listEl = $("itemsList");
+const searchEl = $("searchInput");
+const formEl = $("reportForm");
+const photoInput = $("itemPhoto");
+const photoStatus = $("photoStatus");
 
 let reports = [];
 let currentFilter = "all";
 let pendingPhoto = null;
+let user = null;
+let isAdmin = false;
+
+// Create an element with optional text
+function make(tag, text) {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    return el;
+}
+
+// Account section (added here if index.html does not have it)
+if (!$("account")) {
+    const box = make("section");
+    box.id = "account";
+    box.innerHTML = `
+      <h2>Account</h2>
+      <input type="email" id="authEmail" placeholder="Email">
+      <input type="password" id="authPassword" placeholder="Password (6+ characters)">
+      <button type="button" id="signUpBtn">Sign up</button>
+      <button type="button" id="logInBtn">Log in</button>
+      <button type="button" id="logOutBtn">Log out</button>
+      <p id="authStatus"></p>`;
+    const reportSection = formEl.closest("section") || formEl;
+    reportSection.before(box);
+}
+
+async function auth(action) {
+    try {
+        if (!window.firebaseReady) throw new Error("Still loading, try again.");
+        await action();
+        $("authPassword").value = "";
+    } catch (err) {
+        $("authStatus").textContent = err.message;
+    }
+}
+$("signUpBtn").onclick = () => auth(() => window.signUp($("authEmail").value, $("authPassword").value));
+$("logInBtn").onclick = () => auth(() => window.logIn($("authEmail").value, $("authPassword").value));
+$("logOutBtn").onclick = () => auth(() => window.logOut());
+
+function showUser() {
+    $("authStatus").textContent = user
+        ? "Logged in: " + user.email + (isAdmin ? " (Admin)" : "")
+        : "Log in to report or claim an item.";
+    ["authEmail", "authPassword", "signUpBtn", "logInBtn"].forEach(id => $(id).hidden = !!user);
+    $("logOutBtn").hidden = !user;
+}
 
 function typeOf(r) {
-    if (r.type) return r.type.toLowerCase();
-    return (r.text || "").split(":")[0].trim().toLowerCase();
+    return (r.type || (r.text || "").split(":")[0]).trim().toLowerCase();
 }
 
 function textOf(r) {
     return r.text || (r.type + ": " + r.name + " - " + r.location + " - " + r.desc);
 }
 
+// Item details window
+const dialog = make("dialog");
+dialog.id = "details";
+document.body.appendChild(dialog);
+
+async function openDetails(r) {
+    dialog.innerHTML = "";
+    dialog.append(
+        make("h2", r.name || textOf(r)),
+        make("p", "Type: " + typeOf(r)),
+        make("p", "Location: " + (r.location || "-")),
+        make("p", "Description: " + (r.desc || "-"))
+    );
+    if (r.photo) {
+        const img = make("img");
+        img.src = r.photo;
+        img.alt = r.name || "Item photo";
+        dialog.appendChild(img);
+    }
+    const area = make("div");
+    const close = make("button", "Close");
+    close.onclick = () => dialog.close();
+    dialog.append(area, close);
+    dialog.showModal();
+
+    if (!user) {
+        area.appendChild(make("p", "Log in to claim this item."));
+        return;
+    }
+    const mine = r.uid === user.uid;
+
+    if (!mine) {
+        const proof = make("textarea");
+        proof.placeholder = "Describe something only the owner or finder knows";
+        proof.maxLength = 500;
+        const send = make("button", "Send private claim");
+        send.onclick = async () => {
+            if (!proof.value.trim()) return alert("Write your proof first.");
+            send.disabled = true;
+            try {
+                await window.saveClaim(r, proof.value.trim());
+                alert("Claim sent. Your email is visible to the person who posted it and the admin.");
+                dialog.close();
+            } catch (err) {
+                send.disabled = false;
+                alert("Could not send: " + err.message);
+            }
+        };
+        area.append(proof, send);
+    }
+
+    try {
+        const claims = await window.loadClaims(r, isAdmin);
+        if (claims.length) area.appendChild(make("h3", "Claims"));
+        claims.forEach(c => area.appendChild(make("p", c.claimantEmail + ": " + c.proof)));
+        if (mine && !claims.length) area.appendChild(make("p", "No claims yet."));
+    } catch (err) {
+        console.error(err);
+    }
+
+    if (isAdmin) {
+        const del = make("button", "Delete report (Admin)");
+        del.onclick = async () => {
+            if (!confirm("Delete this report?")) return;
+            try {
+                await window.deleteReport(r.id);
+                dialog.close();
+                loadAndRender();
+            } catch (err) {
+                alert("Could not delete: " + err.message);
+            }
+        };
+        area.appendChild(del);
+    }
+}
+
 function render() {
     const query = searchEl.value.toLowerCase();
     listEl.innerHTML = "";
-
     reports.forEach(function (r) {
         const text = textOf(r);
         if (currentFilter !== "all" && typeOf(r) !== currentFilter) return;
         if (query && !text.toLowerCase().includes(query)) return;
 
-        const li = document.createElement("li");
-        const span = document.createElement("span");
-        span.textContent = text;
-        li.appendChild(span);
-
+        const li = make("li");
+        li.appendChild(make("span", text));
         if (r.photo) {
-            const img = document.createElement("img");
+            const img = make("img");
             img.src = r.photo;
             li.appendChild(img);
         }
-
-        li.title = "Click to delete";
-        li.addEventListener("click", async function () {
-            if (!confirm("Delete this report?")) return;
-            try {
-                await window.deleteReport(r.id);
-                reports = reports.filter(x => x.id !== r.id);
-                render();
-            } catch (err) {
-                alert("Could not delete: " + err.message);
-            }
-        });
-
+        li.appendChild(make("button", "View details"));
+        li.onclick = () => openDetails(r);
         listEl.appendChild(li);
     });
 }
@@ -59,27 +166,22 @@ async function loadAndRender() {
         render();
     } catch (err) {
         console.error(err);
-        listEl.innerHTML = "";
-        const p = document.createElement("p");
-        p.textContent = "Could not load reports. Check Firestore rules (see console).";
-        listEl.appendChild(p);
+        listEl.innerHTML = "<p>Could not load reports.</p>";
     }
 }
 
 // Photo: shrink it so the document stays small
 photoInput.addEventListener("change", function () {
     const file = this.files[0];
-    if (!file) {
-        pendingPhoto = null;
-        photoStatus.textContent = "";
-        return;
-    }
+    pendingPhoto = null;
+    photoStatus.textContent = "";
+    if (!file) return;
     const reader = new FileReader();
     reader.onload = function () {
         const img = new Image();
         img.onload = function () {
             const scale = Math.min(1, 600 / Math.max(img.width, img.height));
-            const canvas = document.createElement("canvas");
+            const canvas = make("canvas");
             canvas.width = img.width * scale;
             canvas.height = img.height * scale;
             canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -94,23 +196,18 @@ photoInput.addEventListener("change", function () {
 // Submit a report
 formEl.addEventListener("submit", async function (event) {
     event.preventDefault();
+    if (!user) return alert("Please log in first.");
 
-    const type = document.getElementById("itemType").value;
-    const name = document.getElementById("itemName").value;
-    const location = document.getElementById("itemLocation").value;
-    const desc = document.getElementById("itemDescription").value;
-
-    const report = {
-        type: type,
-        name: name,
-        location: location,
-        desc: desc,
-        text: type + ": " + name + " - " + location + " - " + desc,
-        photo: pendingPhoto || null
-    };
-
+    const type = $("itemType").value;
+    const name = $("itemName").value;
+    const location = $("itemLocation").value;
+    const desc = $("itemDescription").value;
     try {
-        await window.saveReport(report);
+        await window.saveReport({
+            type, name, location, desc,
+            text: type + ": " + name + " - " + location + " - " + desc,
+            photo: pendingPhoto
+        });
         formEl.reset();
         pendingPhoto = null;
         photoStatus.textContent = "";
@@ -131,13 +228,11 @@ document.querySelectorAll(".filter-btn").forEach(function (btn) {
         render();
     });
 });
-
-// Search
 searchEl.addEventListener("input", render);
 
 // Dark / light mode
 const root = document.documentElement;
-const themeToggle = document.getElementById("themeToggle");
+const themeToggle = $("themeToggle");
 function applyTheme(theme) {
     root.setAttribute("data-theme", theme);
     themeToggle.textContent = theme === "dark" ? "☀️" : "🌙";
@@ -148,9 +243,17 @@ themeToggle.addEventListener("click", function () {
     applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
 });
 
-// Load reports once Firebase is ready
-if (window.firebaseReady) {
+// Start once Firebase is ready
+function start() {
     loadAndRender();
-} else {
-    window.addEventListener("firebase-ready", loadAndRender);
+    window.watchUser(async function (current) {
+        user = current;
+        isAdmin = false;
+        if (user) isAdmin = await window.checkAdmin(user.uid).catch(() => false);
+        if (dialog.open) dialog.close();
+        showUser();
+    });
 }
+showUser();
+if (window.firebaseReady) start();
+else window.addEventListener("firebase-ready", start);

@@ -1,53 +1,57 @@
 (async function () {
-    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-    const { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } =
-        await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-        const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } =
-    await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
-    const firebaseConfig = {
+    const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+    const { initializeApp } = await import(base + "firebase-app.js");
+    const fs = await import(base + "firebase-firestore.js");
+    const au = await import(base + "firebase-auth.js");
+
+    const app = initializeApp({
         apiKey: "AIzaSyDx10ZZrZxEgxJG64o1--0LnRu_YyHPReM",
         authDomain: "mu-lost-and-found-6b67d.firebaseapp.com",
         projectId: "mu-lost-and-found-6b67d",
         storageBucket: "mu-lost-and-found-6b67d.firebasestorage.app",
         messagingSenderId: "1007200926226",
         appId: "1:1007200926226:web:af15c333d551d6f247f6cb"
+    });
+    const db = fs.getFirestore(app);
+    const auth = au.getAuth(app);
+
+    function toList(snap) {
+        return snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    // Accounts
+    window.signUp = (email, password) => au.createUserWithEmailAndPassword(auth, email, password);
+    window.logIn = (email, password) => au.signInWithEmailAndPassword(auth, email, password);
+    window.logOut = () => au.signOut(auth);
+    window.watchUser = callback => au.onAuthStateChanged(auth, callback);
+    window.checkAdmin = async uid => (await fs.getDoc(fs.doc(db, "admins", uid))).exists();
+
+    // Reports
+    window.saveReport = report => fs.addDoc(fs.collection(db, "reports"),
+        Object.assign({}, report, { uid: auth.currentUser.uid, createdAt: Date.now() }));
+    window.loadReports = async () => toList(await fs.getDocs(fs.collection(db, "reports")));
+    window.deleteReport = id => fs.deleteDoc(fs.doc(db, "reports", id));
+
+    // Ownership claims (private)
+    window.saveClaim = (report, proof) => fs.addDoc(fs.collection(db, "claims"), {
+        reportId: report.id,
+        ownerUid: report.uid || "",
+        claimantUid: auth.currentUser.uid,
+        claimantEmail: auth.currentUser.email,
+        proof: proof,
+        createdAt: Date.now()
+    });
+    window.loadClaims = async (report, isAdmin) => {
+        const uid = auth.currentUser.uid;
+        const filters = [fs.where("reportId", "==", report.id)];
+        if (!isAdmin) {
+            const field = report.uid === uid ? "ownerUid" : "claimantUid";
+            filters.push(fs.where(field, "==", uid));
+        }
+        return toList(await fs.getDocs(fs.query(fs.collection(db, "claims"), ...filters)));
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    const auth = getAuth(app);
-    const reportsRef = collection(db, "reports");
-
-    // Save a new report (text, photo, and details)
-    window.saveReport = function (report) {
-        return addDoc(reportsRef, Object.assign({}, report, { createdAt: Date.now() }));
-    };
-
-    // Read all reports, newest first (sorted in JS so old reports without createdAt still show)
-    window.loadReports = async function () {
-        const snap = await getDocs(reportsRef);
-        const list = snap.docs.map(function (d) {
-            return Object.assign({ id: d.id }, d.data());
-        });
-        list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-        return list;
-    };
-
-    // Delete one report by its Firestore id
-    window.deleteReport = function (id) {
-        return deleteDoc(doc(db, "reports", id));
-    };
-window.signUp = function (email, password) {
-    return createUserWithEmailAndPassword(auth, email, password);
-};
-window.logIn = function (email, password) {
-    return signInWithEmailAndPassword(auth, email, password);
-};
-window.logOut = function () {
-    return signOut(auth);
-};
     window.firebaseReady = true;
     window.dispatchEvent(new Event("firebase-ready"));
-})().catch(function (err) {
-    console.error("Firebase failed to load:", err);
-});
+})().catch(err => console.error("Firebase failed to load:", err));
