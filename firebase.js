@@ -5,7 +5,7 @@
     const au = await import(base + "firebase-auth.js");
 
     const app = initializeApp({
-        apiKey: "AIzaSyDx10ZZrZxEgxJG64o1--0LnRu_YyHPReM",
+        apiKey: "AIzaSyDx10ZZrZxEgxjG64o1--0LnRu_YyHPReM",
         authDomain: "mu-lost-and-found-6b67d.firebaseapp.com",
         projectId: "mu-lost-and-found-6b67d",
         storageBucket: "mu-lost-and-found-6b67d.firebasestorage.app",
