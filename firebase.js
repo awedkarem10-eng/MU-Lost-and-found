@@ -2,7 +2,8 @@
     const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
     const { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } =
         await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-
+        const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } =
+    await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
     const firebaseConfig = {
         apiKey: "AIzaSyDx10ZZrZxEgxJG64o1--0LnRu_YyHPReM",
         authDomain: "mu-lost-and-found-6b67d.firebaseapp.com",
@@ -14,6 +15,7 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+    const auth = getAuth(app);
     const reportsRef = collection(db, "reports");
 
     // Save a new report (text, photo, and details)
@@ -35,7 +37,15 @@
     window.deleteReport = function (id) {
         return deleteDoc(doc(db, "reports", id));
     };
-
+window.signUp = function (email, password) {
+    return createUserWithEmailAndPassword(auth, email, password);
+};
+window.logIn = function (email, password) {
+    return signInWithEmailAndPassword(auth, email, password);
+};
+window.logOut = function () {
+    return signOut(auth);
+};
     window.firebaseReady = true;
     window.dispatchEvent(new Event("firebase-ready"));
 })().catch(function (err) {
